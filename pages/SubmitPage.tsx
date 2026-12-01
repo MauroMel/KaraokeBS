@@ -80,11 +80,18 @@ const SubmitPage: React.FC = () => {
               setRace(defaultRace);
             }
           });
-          // La scaletta ufficiale usa performanceOrder; le iscrizioni nuove
-          // non devono sparire dalla votazione solo perché non hanno il campo legacy `order`.
-          const requestQuery = query(collection(db, `events/${ev.id}/requests`), orderBy('performanceOrder', 'asc'));
+          // Non usare orderBy su performanceOrder: Firestore esclude dalla query
+          // i documenti storici che non hanno quel campo. Ordiniamo localmente
+          // usando prima la scaletta nuova e poi il campo legacy `order`.
+          const requestQuery = query(collection(db, `events/${ev.id}/requests`));
           unsubscribeRequests = onSnapshot(requestQuery, snapshot => {
-            setRaceRequests(snapshot.docs.map(d => ({ id: d.id, ...d.data() } as SongRequest)));
+            const requests = snapshot.docs.map(d => ({ id: d.id, ...d.data() } as SongRequest & { order?: number }));
+            requests.sort((a, b) => {
+              const aOrder = a.performanceOrder ?? a.order ?? a.arrivalOrder ?? 0;
+              const bOrder = b.performanceOrder ?? b.order ?? b.arrivalOrder ?? 0;
+              return aOrder - bOrder || a.id.localeCompare(b.id);
+            });
+            setRaceRequests(requests);
           }, () => setRaceRequests([]));
 
           // ✅ Controlla rate limiting
