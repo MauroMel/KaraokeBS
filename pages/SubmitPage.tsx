@@ -225,7 +225,7 @@ const SubmitPage: React.FC = () => {
 
   // ✅ Controlla rate limit
   const { canSubmit, minutesRemaining, errorMessage } = useMemo(() => {
-    const minWaitMinutes = (eventData as any)?.minTimeBetweenRequests ?? 30;
+    const minWaitMinutes = (eventData as any)?.minTimeBetweenRequests ?? 1;
     const minWaitMs = minWaitMinutes * 60 * 1000;
 
     if (!lastSubmitTime) {
