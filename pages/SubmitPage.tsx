@@ -372,6 +372,7 @@ const SubmitPage: React.FC = () => {
       <div className="max-w-md mx-auto p-4 sm:p-6 pb-20">
         <div className="bg-neon-gradient border border-cyan-500/30 rounded-[2.5rem] p-8 shadow-2xl">
           <p className="text-cyan-300 font-bold text-xs uppercase tracking-widest mb-3">Votazione in corso</p>
+          <p className="mb-4 text-cyan-200 font-bold text-xs uppercase tracking-widest">{eventData.name}</p>
           <h2 className="text-3xl font-black italic uppercase leading-tight">Vota {activeRaceRequest.nickname}</h2>
           <p className="text-white/70 mt-2">{activeRaceRequest.songTitle}</p>
           {votedRequestId === activeRaceRequest.id ? (
@@ -414,6 +415,7 @@ const SubmitPage: React.FC = () => {
       <div className="max-w-md mx-auto p-4 sm:p-6 pb-20">
         <div className="bg-neon-gradient border border-red-500/30 rounded-[2.5rem] p-8 text-center shadow-2xl">
           <Lock className="mx-auto h-10 w-10 text-red-300" />
+          <p className="mt-5 text-cyan-200 font-bold text-xs uppercase tracking-widest">{eventData.name}</p>
           <h2 className="mt-5 text-3xl font-black italic uppercase leading-tight text-red-100">
             Votazioni chiuse
           </h2>
