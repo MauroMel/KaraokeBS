@@ -13,6 +13,7 @@ export interface KaraokeEvent {
   createdAt: any;
   songMinutes: number;
   minTimeBetweenRequests?: number;
+  race?: KaraokeRace;
 }
 
 export interface SongRequest {
@@ -23,4 +24,19 @@ export interface SongRequest {
   status: RequestStatus;
   createdAt: any;
   deviceId?: string;
+  arrivalOrder?: number;
+  performanceOrder?: number;
+  voteCount?: number;
+  voteAverage?: number;
+  linkedSongId?: string | null;
+  voteRound?: number;
+}
+
+export type RacePhase = 'SETUP' | 'VOTING' | 'CLOSED';
+
+export interface KaraokeRace {
+  phase: RacePhase;
+  activeRequestId: string | null;
+  revision: number;
+  updatedAt?: any;
 }

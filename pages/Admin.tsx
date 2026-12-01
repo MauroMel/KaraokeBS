@@ -10,9 +10,8 @@ import {
   serverTimestamp,
   orderBy,
   where,
-  getDocs,
+  runTransaction,
   writeBatch,
-  limit,
 } from 'firebase/firestore';
 import { db, auth } from '../firebase';
 import { KaraokeEvent, SongRequest, RequestStatus } from '../types';
@@ -29,7 +28,7 @@ import {
   Lock,
   Unlock,
 } from 'lucide-react';
-import { signOut } from 'firebase/auth';
+import { onAuthStateChanged, signOut } from 'firebase/auth';
 import { QRCodeSVG } from 'qrcode.react';
 
 type NewAdminRequest = {
@@ -40,6 +39,7 @@ type NewAdminRequest = {
 
 const AdminPage: React.FC = () => {
   const [events, setEvents] = useState<KaraokeEvent[]>([]);
+  const [organizerId, setOrganizerId] = useState<string | null>(null);
   const [selectedEventId, setSelectedEventId] = useState<string | null>(null);
   const [requests, setRequests] = useState<SongRequest[]>([]);
   const [showCreateModal, setShowCreateModal] = useState(false);
@@ -60,19 +60,29 @@ const AdminPage: React.FC = () => {
   const [draggedId, setDraggedId] = useState<string | null>(null);
   const [dragOverId, setDragOverId] = useState<string | null>(null);
 
-  // Fetch Events
+  useEffect(() => onAuthStateChanged(auth, user => {
+    setOrganizerId(user && !user.isAnonymous && user.email ? user.uid : null);
+  }), []);
+
   useEffect(() => {
-    const q = query(collection(db, 'events'), orderBy('createdAt', 'desc'));
-    const unsubscribe = onSnapshot(q, (snapshot) => {
-      const evs = snapshot.docs.map((d) => ({ id: d.id, ...d.data() } as KaraokeEvent));
+    setEvents([]);
+    setSelectedEventId(null);
+    if (!organizerId) return;
+    const q = query(collection(db, 'events'), where('organizerUids', 'array-contains', organizerId));
+    return onSnapshot(q, snapshot => {
+      const evs = snapshot.docs
+        .filter(event => !event.data().deletedAt)
+        .map(event => ({ ...event.data(), id: event.id } as KaraokeEvent))
+        .sort((a, b) => (b.createdAt?.toMillis?.() ?? 0) - (a.createdAt?.toMillis?.() ?? 0));
       setEvents(evs);
-      if (evs.length > 0 && !selectedEventId) setSelectedEventId(evs[0].id);
+      setSelectedEventId(current => evs.some(event => event.id === current) ? current : evs[0]?.id ?? null);
     });
-    return unsubscribe;
-  }, [selectedEventId]);
+  }, [organizerId]);
 
   // Fetch Requests for selected event
   useEffect(() => {
+    setRequests([]);
+    setSelectedRequests(new Set());
     if (!selectedEventId) return;
     const q = query(collection(db, `events/${selectedEventId}/requests`), orderBy('createdAt', 'asc'));
     const unsubscribe = onSnapshot(q, (snapshot) => {
@@ -85,7 +95,7 @@ const AdminPage: React.FC = () => {
         return orderA - orderB;
       });
       setRequests(items);
-    });
+    }, () => setRequests([]));
     return unsubscribe;
   }, [selectedEventId]);
 
@@ -97,6 +107,8 @@ const AdminPage: React.FC = () => {
       const docRef = await addDoc(collection(db, 'events'), {
         ...newEvent,
         eventCode,
+        organizerUids: auth.currentUser ? [auth.currentUser.uid] : [],
+        race: { phase: 'SETUP', activeRequestId: null, revision: 0 },
         isActive: true,
         acceptingRequests: true, // ✅ nuovo flag
         createdAt: serverTimestamp(),
@@ -191,34 +203,25 @@ const AdminPage: React.FC = () => {
     }
   };
 
-  // ✅ Cancella serata + tutte le richieste (subcollection)
-  const deleteEventCompletely = async (eventId: string, eventName: string) => {
+  const archiveEvent = async (eventId: string, eventName: string) => {
     const ok = confirm(
-      `⚠️ Cancellazione definitiva\n\nVuoi eliminare la serata "${eventName}" e TUTTE le prenotazioni associate?\n\nQuesta azione non è reversibile.`
+      `Vuoi archiviare l’evento “${eventName}”? Il link pubblico verrà disattivato.`
     );
     if (!ok) return;
 
     try {
-      // Cancella richieste a batch (in chunk da 400)
-      while (true) {
-        const q = query(collection(db, `events/${eventId}/requests`), orderBy('createdAt', 'asc'), limit(400));
-        const snap = await getDocs(q);
-        if (snap.empty) break;
-
-        const batch = writeBatch(db);
-        snap.docs.forEach((d) => batch.delete(d.ref));
-        await batch.commit();
-      }
-
-      // Cancella evento
-      await deleteDoc(doc(db, 'events', eventId));
-
-      // UI: se stavi guardando quell’evento, sposta selezione
-      if (selectedEventId === eventId) {
-        setSelectedEventId(null);
-        setRequests([]);
-        setSelectedRequests(new Set());
-      }
+      const ref = doc(db, 'events', eventId);
+      await runTransaction(db, async transaction => {
+        const snapshot = await transaction.get(ref);
+        const event = snapshot.data();
+        if (!event || event.deletedAt) return;
+        transaction.update(ref, {
+          deletedAt: serverTimestamp(),
+          isActive: false,
+          acceptingRequests: false,
+          race: { phase: 'CLOSED', activeRequestId: null, revision: (event.race?.revision ?? 0) + 1 },
+        });
+      });
     } catch (e: any) {
       console.error(e);
       alert(`Errore eliminazione serata: ${e?.message || e}`);
@@ -253,6 +256,10 @@ const AdminPage: React.FC = () => {
         createdAt: serverTimestamp(),
         createdBy: 'admin',
         order: maxOrder + 1, // ✅ Assegna ordine
+        arrivalOrder: maxOrder + 1,
+        performanceOrder: maxOrder + 1,
+        voteCount: 0,
+        voteTotal: 0,
       });
 
       setShowAddSongModal(false);
@@ -408,10 +415,10 @@ const AdminPage: React.FC = () => {
                 <button
                   onClick={(e) => {
                     e.stopPropagation();
-                    deleteEventCompletely(ev.id, ev.name);
+                    void archiveEvent(ev.id, ev.name);
                   }}
                   className="absolute top-3 right-3 p-2 rounded-xl text-red-400 hover:text-white hover:bg-red-600/20 border border-transparent hover:border-red-500/30 transition-colors"
-                  title="Elimina serata"
+                  title="Archivia evento"
                 >
                   <Trash2 className="w-4 h-4" />
                 </button>

@@ -1,8 +1,9 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { useSearchParams, useNavigate } from 'react-router-dom';
-import { collection, query, where, getDocs, addDoc, serverTimestamp, orderBy, limit } from 'firebase/firestore';
-import { db } from '../firebase';
-import { KaraokeEvent, RequestStatus } from '../types';
+import { collection, doc, query, where, getDocs, addDoc, serverTimestamp, orderBy, limit, onSnapshot } from 'firebase/firestore';
+import { db, ensureAnonymousIdentity } from '../firebase';
+import { KaraokeEvent, RequestStatus, KaraokeRace, SongRequest } from '../types';
+import { submitRaceVote, defaultRace } from '../race';
 import { Music, User, CheckCircle, ChevronLeft, Lock, Share2, Clock } from 'lucide-react';
 
 const SubmitPage: React.FC = () => {
@@ -19,6 +20,13 @@ const SubmitPage: React.FC = () => {
   const [submitting, setSubmitting] = useState(false);
 
   const [inviteBusy, setInviteBusy] = useState(false);
+  const [race, setRace] = useState<KaraokeRace>(defaultRace);
+  const [raceRequests, setRaceRequests] = useState<SongRequest[]>([]);
+  const [selectedVote, setSelectedVote] = useState<number | null>(null);
+  const [voteBusy, setVoteBusy] = useState(false);
+  const [voteMessage, setVoteMessage] = useState('');
+  const [votedRequestId, setVotedRequestId] = useState<string | null>(null);
+  const [myVotes, setMyVotes] = useState<Record<string, number>>({});
 
   // ✅ Rate limiting
   const [deviceId, setDeviceId] = useState<string>('');
@@ -27,12 +35,19 @@ const SubmitPage: React.FC = () => {
   const [tick, setTick] = useState(0); // ✅ Force re-render ogni secondo
 
   useEffect(() => {
+    setEventData(null);
+    setRace(defaultRace);
+    setRaceRequests([]);
+    setLastSubmitTime(null);
     if (!eventCode) {
       setLoading(false);
       return;
     }
+    setLoading(true);
 
-    let unsubscribeRequests: (() => void) | null = null;
+    let cancelled = false;
+    let unsubscribeEvent: (() => void) | undefined;
+    let unsubscribeRequests: (() => void) | undefined;
 
     const fetchEvent = async () => {
       try {
@@ -44,9 +59,33 @@ const SubmitPage: React.FC = () => {
 
         const querySnapshot = await getDocs(q);
 
-        if (!querySnapshot.empty) {
+        if (!cancelled && !querySnapshot.empty) {
           const ev = { id: querySnapshot.docs[0].id, ...querySnapshot.docs[0].data() } as KaraokeEvent;
           setEventData(ev);
+          void ensureAnonymousIdentity().catch(() => undefined);
+          unsubscribeEvent = onSnapshot(doc(db, 'events', ev.id), snapshot => {
+            const data = snapshot.data();
+            if (!data?.isActive || data.deletedAt) {
+              setEventData(null);
+              setRace(defaultRace);
+              return;
+            }
+            setEventData(current => current?.acceptingRequests === data.acceptingRequests && current?.name === data.name
+              ? current
+              : { id: snapshot.id, ...data } as KaraokeEvent);
+            setRace((data.race as KaraokeRace | undefined) ?? defaultRace);
+          }, error => {
+            if (error.code === 'permission-denied') {
+              setEventData(null);
+              setRace(defaultRace);
+            }
+          });
+          // La scaletta ufficiale usa performanceOrder; le iscrizioni nuove
+          // non devono sparire dalla votazione solo perché non hanno il campo legacy `order`.
+          const requestQuery = query(collection(db, `events/${ev.id}/requests`), orderBy('performanceOrder', 'asc'));
+          unsubscribeRequests = onSnapshot(requestQuery, snapshot => {
+            setRaceRequests(snapshot.docs.map(d => ({ id: d.id, ...d.data() } as SongRequest)));
+          }, () => setRaceRequests([]));
 
           // ✅ Controlla rate limiting
           checkRateLimit(ev.id);
@@ -54,7 +93,7 @@ const SubmitPage: React.FC = () => {
       } catch (e) {
         console.error(e);
       } finally {
-        setLoading(false);
+        if (!cancelled) setLoading(false);
       }
     };
 
@@ -69,9 +108,62 @@ const SubmitPage: React.FC = () => {
     fetchEvent();
 
     return () => {
-      if (unsubscribeRequests) unsubscribeRequests();
+      cancelled = true;
+      unsubscribeEvent?.();
+      unsubscribeRequests?.();
     };
   }, [eventCode]);
+
+  const activeRaceRequest = raceRequests.find(request => request.id === race.activeRequestId) ?? null;
+
+  useEffect(() => {
+    if (!eventData || !activeRaceRequest) {
+      setVotedRequestId(null);
+      return;
+    }
+    const voteKey = `karaokeVote_${eventData.id}_${activeRaceRequest.id}_${activeRaceRequest.voteRound ?? 0}`;
+    setVotedRequestId(localStorage.getItem(voteKey) === '1' ? activeRaceRequest.id : null);
+    setSelectedVote(null);
+    setVoteMessage('');
+  }, [eventData, activeRaceRequest]);
+
+  useEffect(() => {
+    if (!eventData) return;
+    const votes: Record<string, number> = {};
+    raceRequests.forEach(request => {
+      const value = localStorage.getItem(`karaokeVoteScore_${eventData.id}_${request.id}_${request.voteRound ?? 0}`);
+      if (value) votes[request.id] = Number(value);
+    });
+    setMyVotes(votes);
+  }, [eventData, raceRequests]);
+
+  const confirmVote = async () => {
+    if (!eventData || !activeRaceRequest || selectedVote === null || voteBusy) return;
+    const voteKey = `karaokeVote_${eventData.id}_${activeRaceRequest.id}_${activeRaceRequest.voteRound ?? 0}`;
+    if (localStorage.getItem(voteKey) === '1') {
+      setVotedRequestId(activeRaceRequest.id);
+      setVoteMessage('Hai già votato per questo concorrente.');
+      return;
+    }
+    setVoteBusy(true);
+    setVoteMessage('Invio voto…');
+    try {
+      await submitRaceVote(eventData.id, activeRaceRequest.id, selectedVote);
+      localStorage.setItem(voteKey, '1');
+      localStorage.setItem(`karaokeVoteScore_${eventData.id}_${activeRaceRequest.id}_${activeRaceRequest.voteRound ?? 0}`, String(selectedVote));
+      setMyVotes(previous => ({ ...previous, [activeRaceRequest.id]: selectedVote }));
+      setVotedRequestId(activeRaceRequest.id);
+      setVoteMessage('Voto acquisito. Grazie!');
+      setSelectedVote(null);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : '';
+      setVoteMessage(message.includes('permission-denied') || message.includes('PERMISSION_DENIED')
+        ? 'Hai già votato per questo concorrente, oppure la votazione è cambiata.'
+        : message || 'Voto rifiutato');
+    } finally {
+      setVoteBusy(false);
+    }
+  };
 
   // ✅ Countdown timer: aggiorna ogni secondo
   useEffect(() => {
@@ -162,7 +254,7 @@ const SubmitPage: React.FC = () => {
     if (!eventCode) return;
     setInviteBusy(true);
 
-    const text = `Vieni a prenotare la tua canzone 🎤\nSerata: ${eventData?.name || ''}\n\n${inviteUrl}`;
+    const text = `Vieni a prenotare la tua canzone 🎤\n${eventData?.name || ''}\n\n${inviteUrl}`;
 
     try {
       // Web Share API: top su mobile (WhatsApp spesso compare)
@@ -213,6 +305,7 @@ const SubmitPage: React.FC = () => {
     const nick = nickname.trim();
     const title = songTitle.trim();
     if (!nick || !title) return;
+    if (nick.length > 40 || title.length > 80) return;
 
     setSubmitting(true);
     setRateLimitError('');
@@ -225,6 +318,10 @@ const SubmitPage: React.FC = () => {
         status: RequestStatus.IN_ATTESA,
         createdAt: serverTimestamp(),
         deviceId, // ✅ Salva deviceId
+        arrivalOrder: Date.now(),
+        performanceOrder: Date.now(),
+        voteCount: 0,
+        voteTotal: 0,
       });
 
       // ✅ Salva timestamp nel localStorage e nello state per rate limit immediato
@@ -256,12 +353,79 @@ const SubmitPage: React.FC = () => {
       <div className="p-8 text-center mt-20">
         <h2 className="text-3xl font-black text-pink-500 uppercase italic">Codice Invalido</h2>
         <p className="text-gray-400 mt-2 uppercase tracking-widest text-xs">
-          Richiedi all'admin il codice corretto della serata.
+          Richiedi all'admin il codice corretto dell'evento.
         </p>
       </div>
     );
 
   const formDisabled = submitting || !acceptingRequests || !canSubmit;
+
+  if (race.phase === 'VOTING' && activeRaceRequest) {
+    return (
+      <div className="max-w-md mx-auto p-4 sm:p-6 pb-20">
+        <div className="bg-neon-gradient border border-cyan-500/30 rounded-[2.5rem] p-8 shadow-2xl">
+          <p className="text-cyan-300 font-bold text-xs uppercase tracking-widest mb-3">Votazione in corso</p>
+          <h2 className="text-3xl font-black italic uppercase leading-tight">Vota {activeRaceRequest.nickname}</h2>
+          <p className="text-white/70 mt-2">{activeRaceRequest.songTitle}</p>
+          {votedRequestId === activeRaceRequest.id ? (
+            <p className="mt-8 rounded-2xl border border-cyan-400/30 bg-black/30 p-5 text-center font-bold text-cyan-200">
+              Hai già votato per questo concorrente. Grazie!
+            </p>
+          ) : (
+            <>
+              <div className="grid grid-cols-5 gap-2 mt-8">
+                {[1, 2, 3, 4, 5].map(score => (
+                  <button key={score} type="button" onClick={() => setSelectedVote(score)} className={`py-4 rounded-xl font-black text-xl ${selectedVote === score ? 'bg-pink-500 text-white' : 'bg-black/50 text-cyan-300 border border-cyan-500/30'}`}>{score}</button>
+                ))}
+              </div>
+              {selectedVote !== null && (
+                <div className="mt-6 rounded-2xl border border-white/15 bg-black/30 p-4">
+                  <p className="font-bold">Sei sicuro?</p>
+                  <div className="flex gap-3 mt-3">
+                    <button type="button" onClick={() => setSelectedVote(null)} className="flex-1 py-3 rounded-xl border border-white/20">No</button>
+                    <button type="button" onClick={() => void confirmVote()} disabled={voteBusy} className="flex-1 py-3 rounded-xl bg-cyan-400 text-black font-black">Sì</button>
+                  </div>
+                </div>
+              )}
+            </>
+          )}
+          {voteMessage && <p className="mt-5 text-center text-sm text-cyan-200">{voteMessage}</p>}
+          <div className="mt-8 overflow-hidden rounded-2xl border border-fuchsia-400/25 bg-slate-950/45 pt-0 shadow-lg shadow-fuchsia-950/20">
+            <div className="border-b border-fuchsia-300/20 bg-gradient-to-r from-fuchsia-500/25 via-cyan-400/15 to-transparent px-4 py-3">
+              <p className="text-sm font-black uppercase tracking-[0.25em] text-fuchsia-100">Scaletta</p>
+              <p className="mt-1 text-[10px] font-bold uppercase tracking-widest text-cyan-200/70">In attesa di esibirsi</p>
+            </div>
+            <ul className="divide-y divide-white/10 text-sm">{raceRequests.map((request, index) => { const isActive = request.id === activeRaceRequest.id; return <li key={request.id} className={`flex items-center gap-3 px-4 py-3 ${isActive ? 'animate-pulse bg-pink-500/25 ring-1 ring-inset ring-pink-300/60' : index % 2 === 0 ? 'bg-white/[0.04]' : 'bg-cyan-400/[0.08]'}`}><span className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-black ${isActive ? 'bg-pink-400 text-white' : 'bg-fuchsia-400/20 text-fuchsia-100'}`}>{index + 1}</span><span className="min-w-0"><b className={`block truncate ${isActive ? 'text-pink-100' : 'text-white'}`}>{request.nickname}{isActive && <span className="ml-2 text-[10px] uppercase tracking-widest text-cyan-200">Voto in corso</span>}</b><span className="block truncate text-xs text-cyan-100/70">{request.songTitle}</span>{myVotes[request.id] && <span className="mt-1 inline-block rounded-full bg-cyan-300/15 px-2 py-0.5 text-[10px] font-black uppercase tracking-wider text-cyan-200">Il tuo voto: {myVotes[request.id]}</span>}</span></li>; })}</ul>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (!acceptingRequests) {
+    return (
+      <div className="max-w-md mx-auto p-4 sm:p-6 pb-20">
+        <div className="bg-neon-gradient border border-red-500/30 rounded-[2.5rem] p-8 text-center shadow-2xl">
+          <Lock className="mx-auto h-10 w-10 text-red-300" />
+          <h2 className="mt-5 text-3xl font-black italic uppercase leading-tight text-red-100">
+            Votazioni chiuse
+          </h2>
+          <p className="mt-3 text-sm text-red-100/70">
+            Le prenotazioni sono chiuse e al momento non è possibile votare.
+          </p>
+          <button
+            type="button"
+            onClick={handleInvite}
+            disabled={inviteBusy}
+            className="mt-8 w-full border border-cyan-500/30 bg-cyan-500/10 py-3 rounded-2xl text-cyan-200 font-black uppercase tracking-widest transition-all hover:bg-cyan-500/20 disabled:opacity-60"
+          >
+            <Share2 className="mr-2 inline h-5 w-5" />
+            {inviteBusy ? 'Preparazione...' : 'Condividi'}
+          </button>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="max-w-md mx-auto p-4 sm:p-6 pb-20">
@@ -276,7 +440,7 @@ const SubmitPage: React.FC = () => {
         <h2 className="text-4xl font-black italic uppercase text-white tracking-tighter leading-none mb-2">
           Prenota la tua canzone
         </h2>
-        <p className="text-cyan-400 font-bold text-xs uppercase tracking-widest">Serata: {eventData.name}</p>
+        <p className="text-cyan-400 font-bold text-xs tracking-widest">{eventData.name}</p>
         {/* ✅ banner prenotazioni chiuse */}
         {!acceptingRequests && (
           <div className="mt-5 p-4 rounded-2xl border border-red-500/30 bg-red-500/10 text-red-200">
@@ -317,6 +481,7 @@ const SubmitPage: React.FC = () => {
                 type="text"
                 disabled={formDisabled}
                 value={nickname}
+                maxLength={40}
                 onChange={(e) => setNickname(e.target.value)}
                 placeholder="Es: Star Lord"
                 className="w-full bg-black border border-gray-800 rounded-2xl py-4 pl-12 pr-4 text-white focus:outline-none focus:border-cyan-500 focus:ring-1 focus:ring-cyan-500 transition-all placeholder:text-gray-800 font-bold disabled:opacity-40 disabled:cursor-not-allowed"
@@ -335,6 +500,7 @@ const SubmitPage: React.FC = () => {
                 type="text"
                 disabled={formDisabled}
                 value={songTitle}
+                maxLength={80}
                 onChange={(e) => setSongTitle(e.target.value)}
                 placeholder="Es: Bohemian Rhapsody"
                 className="w-full bg-black border border-gray-800 rounded-2xl py-4 pl-12 pr-4 text-white focus:outline-none focus:border-pink-500 focus:ring-1 focus:ring-pink-500 transition-all placeholder:text-gray-800 font-bold disabled:opacity-40 disabled:cursor-not-allowed"
@@ -396,7 +562,7 @@ const SubmitPage: React.FC = () => {
           className={`mt-5 w-full border border-cyan-500/30 bg-cyan-500/10 hover:bg-cyan-500/20 text-cyan-200 font-black uppercase tracking-widest py-3 rounded-2xl transition-all flex items-center justify-center gap-2 ${
             inviteBusy ? 'opacity-60 cursor-not-allowed' : ''
           }`}
-          title="Condividi il link della serata"
+          title="Condividi il link dell'evento"
         >
           <Share2 className="w-5 h-5" />
           {inviteBusy ? 'Preparazione...' : 'Invita gli amici'}

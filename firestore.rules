@@ -1,0 +1,58 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    function eventData(eventId) {
+      return get(/databases/$(database)/documents/events/$(eventId)).data;
+    }
+    function eventAvailable(eventId) {
+      return eventData(eventId).get('deletedAt', null) == null;
+    }
+    function organizer(eventId) {
+      return signedIn() && eventAvailable(eventId)
+        && request.auth.uid in eventData(eventId).get('organizerUids', []);
+    }
+    function validScore(value) { return value == 1 || value == 2 || value == 3 || value == 4 || value == 5; }
+
+    match /events/{eventId} {
+      allow read: if true;
+      allow create: if signedIn() && request.auth.token.email != null
+        && request.resource.data.organizerUids is list
+        && request.auth.uid in request.resource.data.organizerUids;
+      allow update: if organizer(eventId)
+        && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['race'])
+          || request.resource.data.race.revision == resource.data.get('race', {}).get('revision', 0) + 1)
+        && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['deletedAt'])
+          || (request.resource.data.deletedAt == request.time
+            && request.resource.data.isActive == false
+            && request.resource.data.acceptingRequests == false
+            && request.resource.data.race.phase == 'CLOSED'
+            && request.resource.data.race.activeRequestId == null));
+      allow delete: if organizer(eventId);
+
+      match /requests/{requestId} {
+        allow read: if eventAvailable(eventId);
+        allow create: if organizer(eventId)
+          || (eventAvailable(eventId) && eventData(eventId).acceptingRequests == true
+            && request.resource.data.keys().hasOnly(['nickname','songTitle','keyShift','status','createdAt','deviceId','arrivalOrder','performanceOrder','voteCount','voteTotal'])
+            && request.resource.data.nickname is string
+            && request.resource.data.songTitle is string
+            && request.resource.data.voteCount == 0
+            && request.resource.data.voteTotal == 0);
+        allow update: if organizer(eventId);
+        allow delete: if organizer(eventId);
+
+        match /votes/{voterId} {
+          allow read: if organizer(eventId);
+          allow create: if signedIn() && voterId == request.auth.uid
+            && eventAvailable(eventId)
+            && validScore(request.resource.data.score)
+            && get(/databases/$(database)/documents/events/$(eventId)).data.race.phase == 'VOTING'
+            && get(/databases/$(database)/documents/events/$(eventId)).data.race.activeRequestId == requestId;
+          allow update: if false;
+          allow delete: if organizer(eventId);
+        }
+      }
+    }
+  }
+}

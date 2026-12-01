@@ -1,0 +1,70 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    function productionAdmin() {
+      return signedIn() && request.auth.uid == 'hEJ1ALn85XRRG5JVsjodHD6kCyY2';
+    }
+    function eventData(eventId) {
+      return get(/databases/$(database)/documents/events/$(eventId)).data;
+    }
+    function eventAvailable(eventId) {
+      return eventData(eventId).get('deletedAt', null) == null;
+    }
+    function organizer(eventId) {
+      return signedIn() && eventAvailable(eventId)
+        && (productionAdmin() || request.auth.uid in eventData(eventId).get('organizerUids', []));
+    }
+    function validPublicRequest() {
+      let data = request.resource.data;
+      return data.keys().hasOnly([
+          'nickname', 'songTitle', 'keyShift', 'status', 'createdAt', 'deviceId',
+          'arrivalOrder', 'performanceOrder', 'voteCount', 'voteTotal', 'order'
+        ])
+        && data.status == 'IN_ATTESA'
+        && data.keyShift in [-3, -2, -1, 0, 1, 2, 3]
+        && data.nickname is string && data.nickname.size() >= 1 && data.nickname.size() <= 40
+        && data.songTitle is string && data.songTitle.size() >= 1 && data.songTitle.size() <= 80
+        && data.get('voteCount', 0) == 0 && data.get('voteTotal', 0) == 0;
+    }
+
+    match /events/{eventId} {
+      allow read: if productionAdmin()
+        || resource.data.isActive == true
+        || (signedIn() && request.auth.uid in resource.data.organizerUids);
+      allow create: if productionAdmin()
+        && request.resource.data.get('deletedAt', null) == null;
+      allow update: if organizer(eventId)
+        && (productionAdmin() || !request.resource.data.diff(resource.data).affectedKeys().hasAny(['organizerUids', 'eventCode']))
+        && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['race'])
+          || request.resource.data.race.revision == resource.data.get('race', {}).get('revision', 0) + 1)
+        && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['deletedAt'])
+          || (request.resource.data.deletedAt == request.time
+            && request.resource.data.isActive == false
+            && request.resource.data.acceptingRequests == false
+            && request.resource.data.race.phase == 'CLOSED'
+            && request.resource.data.race.activeRequestId == null));
+      allow delete: if productionAdmin() && eventAvailable(eventId);
+
+      match /requests/{requestId} {
+        allow read: if organizer(eventId) || (eventAvailable(eventId) && eventData(eventId).isActive == true);
+        allow create: if organizer(eventId)
+          || (eventAvailable(eventId) && eventData(eventId).isActive == true
+            && eventData(eventId).get('acceptingRequests', true) == true && validPublicRequest());
+        allow update, delete: if organizer(eventId);
+
+        match /votes/{voterId} {
+          allow read, delete: if organizer(eventId);
+          allow create: if signedIn() && voterId == request.auth.uid
+            && request.resource.data.keys().hasOnly(['score', 'createdAt'])
+            && request.resource.data.score is int
+            && request.resource.data.score >= 1 && request.resource.data.score <= 5
+            && exists(/databases/$(database)/documents/events/$(eventId)/requests/$(requestId))
+            && eventAvailable(eventId) && eventData(eventId).isActive == true
+            && eventData(eventId).race.phase == 'VOTING'
+            && eventData(eventId).race.activeRequestId == requestId;
+        }
+      }
+    }
+  }
+}
