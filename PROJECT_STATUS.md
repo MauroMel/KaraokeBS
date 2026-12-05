@@ -1,5 +1,9 @@
 # Stato di KaraokeBS
 
+## Testo vista temporaneamente sospesa · 5 dicembre 2026
+
+La vista `submit` con funzioni temporaneamente chiuse mostra il titolo compatto `PRENOTAZIONE E VOTI` e il testo centrale `SOSPESI`; i pulsanti `VEDI CODA` e `CONDIVIDI` restano invariati. Build da eseguire prima di un eventuale deploy.
+
 ## Copyright footer · 5 dicembre 2026
 
 Il footer condiviso dell’applicazione mostra ora `© 2027 Produzione dei BodyAndSoul` in tutte le pagine che usano il layout principale. Build e deploy da eseguire se richiesti.

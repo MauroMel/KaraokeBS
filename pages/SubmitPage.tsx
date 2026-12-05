@@ -457,10 +457,10 @@ const SubmitPage: React.FC = () => {
           <Lock className="mx-auto h-10 w-10 text-red-300" />
           <p className="mt-5 text-cyan-200 font-bold text-xs uppercase tracking-widest">{eventData.name}</p>
           <h2 className="mt-5 text-3xl font-black italic uppercase leading-tight text-red-100">
-            Prenotazione/votazione chiuse
+            Prenotazione e voti
           </h2>
-          <p className="mt-3 text-sm text-red-100/70">
-            Le prenotazioni sono chiuse e al momento non è possibile votare.
+          <p className="mt-3 text-center text-sm font-black uppercase tracking-[0.25em] text-red-100/80">
+            Sospesi
           </p>
           <Link
             to={`/queue?eventCode=${encodeURIComponent(eventCode ?? '')}`}

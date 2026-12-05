@@ -2,6 +2,7 @@
 
 ## 5 dicembre 2026
 
+- Nella vista con prenotazioni/voti temporaneamente chiusi, titolo compatto `PRENOTAZIONE E VOTI` e indicazione centrale sottostante `SOSPESI`.
 - Aggiornato il copyright mostrato nel footer di tutte le pagine a `© 2027 Produzione dei BodyAndSoul`.
 - Nella pagina di prenotazione, quando la serata è chiusa, il messaggio ora è `PRENOTAZIONE/VOTAZIONE CHIUSE` e sono sempre disponibili i pulsanti `VEDI CODA` e `CONDIVIDI`, in quest'ordine.
 - Il pulsante `VEDI CODA` è ora disponibile e attivo anche durante il timeout personale tra una prenotazione e l'altra.
