@@ -456,10 +456,10 @@ const SubmitPage: React.FC = () => {
         <div className="bg-neon-gradient border border-red-500/30 rounded-[2.5rem] p-8 text-center shadow-2xl">
           <Lock className="mx-auto h-10 w-10 text-red-300" />
           <p className="mt-5 text-cyan-200 font-bold text-xs uppercase tracking-widest">{eventData.name}</p>
-          <h2 className="mt-5 text-3xl font-black italic uppercase leading-tight text-red-100">
+          <h2 className="mt-5 text-xl font-black italic uppercase leading-tight text-red-100">
             Prenotazione e voti
           </h2>
-          <p className="mt-3 text-center text-sm font-black uppercase tracking-[0.25em] text-red-100/80">
+          <p className="mt-3 text-center text-3xl font-black uppercase tracking-[0.2em] text-red-100/90">
             Sospesi
           </p>
           <Link

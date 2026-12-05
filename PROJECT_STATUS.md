@@ -1,5 +1,9 @@
 # Stato di KaraokeBS
 
+## Gerarchia testo vista sospesa · 5 dicembre 2026
+
+Nella vista `submit` con funzioni sospese, `PRENOTAZIONE E VOTI` è ora più piccolo e `SOSPESI` più grande e centrato. Build da eseguire prima di un eventuale deploy.
+
 ## Testo vista temporaneamente sospesa · 5 dicembre 2026
 
 La vista `submit` con funzioni temporaneamente chiuse mostra il titolo compatto `PRENOTAZIONE E VOTI` e il testo centrale `SOSPESI`; i pulsanti `VEDI CODA` e `CONDIVIDI` restano invariati. Build da eseguire prima di un eventuale deploy.
