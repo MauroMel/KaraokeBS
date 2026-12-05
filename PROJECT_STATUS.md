@@ -1,5 +1,9 @@
 # Stato di KaraokeBS
 
+## Pagina coda: prenotazione diretta · 5 dicembre 2026
+
+La pagina pubblica `/queue` non mostra più il QR code. Il riquadro superiore della serata contiene `PRENOTA QUI`, che apre `/submit?eventCode=…` per la stessa serata. Verificati `npx tsc --noEmit` e `npm run build`; il warning Browserslist resta non bloccante. La pubblicazione GitHub Pages è autorizzata dall'utente ed è in corso in questa sessione.
+
 ## Importazione da BackingFLOW · 5 dicembre 2026
 
 L'operatore può generare i file statici da Impostazioni → Gara Karaoke, usando un CSV UTF-8 e scegliendo la cartella `public` o `public/catalog` di KaraokeBS. Verificato con il CSV di prova nel selettore Windows e con il lettore web sulle categorie esportate. La pubblicazione resta separata dall'importazione. Procedura nella [guida al catalogo](docs/CATALOG.md).

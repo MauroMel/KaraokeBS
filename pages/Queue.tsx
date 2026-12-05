@@ -3,7 +3,6 @@ import { useSearchParams, Link } from 'react-router-dom';
 import { collection, query, where, onSnapshot, orderBy, getDocs, doc } from 'firebase/firestore';
 import { db } from '../firebase';
 import { SongRequest, RequestStatus, KaraokeEvent } from '../types';
-import { QRCodeSVG } from 'qrcode.react';
 import { Timer } from 'lucide-react';
 
 const QueuePage: React.FC = () => {
@@ -83,10 +82,6 @@ const QueuePage: React.FC = () => {
     };
   }, [eventCode]);
 
-  // QR: usa l’host corrente (IP/porta) + HashRouter
-const base = import.meta.env.BASE_URL.replace(/\/$/, ''); // es: "/KaraokeBS"
-const submitUrl = `${window.location.origin}${base}/submit?eventCode=${eventCode}`;
-
   // minuti medi per brano (se non presenti, fallback)
   const avgWait = (() => {
     const raw = Number((eventData as any)?.songMinutes);
@@ -144,14 +139,6 @@ const submitUrl = `${window.location.origin}${base}/submit?eventCode=${eventCode
 
   return (
     <div className="k-bg">
-      {/* QR fisso in alto a destra */}
-      <div className="k-qr-float">
-        <div className="k-qrbox">
-          <QRCodeSVG value={submitUrl} size={110} />
-        </div>
-        <div className="k-qrlabel">Prenota qui</div>
-      </div>
-
       <div className="k-wrap">
         {/* Header evento */}
         <div className="k-card k-topbar">
@@ -162,7 +149,9 @@ const submitUrl = `${window.location.origin}${base}/submit?eventCode=${eventCode
             </div>
 
           </div>
-          <div className="k-pill">LIVE UPDATING</div>
+          <Link className="k-pill" to={`/submit?eventCode=${encodeURIComponent(eventCode)}`}>
+            PRENOTA QUI
+          </Link>
         </div>
 
         {/* Coda */}
