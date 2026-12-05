@@ -78,7 +78,7 @@ const App: React.FC = () => {
       {/* Footer trasparente */}
       <footer className="py-6 px-4 text-center border-t border-white/10 bg-transparent">
         <p className="text-white/40 text-[10px] uppercase tracking-[0.3em]">
-          &copy; {new Date().getFullYear()} Produzione dei BodyAndSoul
+          &copy; 2027 Produzione dei BodyAndSoul
         </p>
       </footer>
     </div>

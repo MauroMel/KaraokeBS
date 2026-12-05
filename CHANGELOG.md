@@ -2,6 +2,7 @@
 
 ## 5 dicembre 2026
 
+- Aggiornato il copyright mostrato nel footer di tutte le pagine a `© 2027 Produzione dei BodyAndSoul`.
 - Nella pagina di prenotazione, quando la serata è chiusa, il messaggio ora è `PRENOTAZIONE/VOTAZIONE CHIUSE` e sono sempre disponibili i pulsanti `VEDI CODA` e `CONDIVIDI`, in quest'ordine.
 - Il pulsante `VEDI CODA` è ora disponibile e attivo anche durante il timeout personale tra una prenotazione e l'altra.
 - Nella pagina pubblica della coda rimosso il QR code e sostituito `LIVE UPDATING` con il pulsante `PRENOTA QUI`, che riapre la pagina di prenotazione della stessa serata.

@@ -1,5 +1,9 @@
 # Stato di KaraokeBS
 
+## Copyright footer · 5 dicembre 2026
+
+Il footer condiviso dell’applicazione mostra ora `© 2027 Produzione dei BodyAndSoul` in tutte le pagine che usano il layout principale. Build e deploy da eseguire se richiesti.
+
 ## Pulsante coda durante timeout prenotazione · 5 dicembre 2026
 
 La pagina `submit` mostra ora `VEDI CODA` anche nella vista normale, quindi resta attivo quando il dispositivo è temporaneamente bloccato dal limite tra prenotazioni (`canSubmit === false`). Il timeout e l’invio restano invariati. Verifica build da eseguire prima di un eventuale deploy.
