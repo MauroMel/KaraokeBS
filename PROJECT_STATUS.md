@@ -1,0 +1,22 @@
+# Stato di KaraokeBS
+
+## Importazione da BackingFLOW · 5 dicembre 2026
+
+L'operatore può generare i file statici da Impostazioni → Gara Karaoke, usando un CSV UTF-8 e scegliendo la cartella `public` o `public/catalog` di KaraokeBS. Verificato con il CSV di prova nel selettore Windows e con il lettore web sulle categorie esportate. La pubblicazione resta separata dall'importazione. Procedura nella [guida al catalogo](docs/CATALOG.md).
+
+## Catalogo musicale · 5 dicembre 2026
+
+Prima versione del catalogo sul branch `KaraokeBS-2.0`. Il catalogo dimostrativo contiene 63 brani italiani e 61 stranieri. La fonte del catalogo reale è ancora attesa.
+
+Il QR continua ad aprire `/KaraokeBS/submit?eventCode=…`. Da lì il catalogo usa lo stesso modulo e carica dati statici solo su richiesta. Il contratto `songTitle` e la gestione dell'evento restano compatibili con la console web e BackingFLOW. La compatibilità desktop è stata verificata leggendo i consumer nel codice e confrontando il payload scritto nel test browser. La prenotazione non è stata collaudata nella console desktop con un evento reale.
+
+### File e verifiche
+
+- `pages/SubmitPage.tsx` integra il catalogo, il ritorno al modulo e le regole del flusso. `tailwind.config.js` include il nuovo componente nello scan.
+- `catalog/` contiene modello, validazione, worker, ricerca, schermata e CSV dimostrativo. `public/catalog/` contiene il manifest e i due file statici generati. `scripts/importCatalog.mjs` prepara i dati e produce il report. `package.json` espone i comandi.
+- `tests/catalog.test.mjs` e `tests/catalog-browser.mjs` coprono ricerca, importatore, navigazione, aggiornamento cache, caricamenti falliti e prestazioni. In Edge sono stati verificati invio manuale e da catalogo, modifica del titolo, focus, ritorno da browser e console amministrativa con Auth e Firestore isolati.
+- Superati `npx tsc --noEmit`, `npm run build:pages`, i 7 test catalogo, il test browser e la regressione dell'emulatore con le regole candidate e 100 votanti. La build segnala il warning Browserslist sui dati locali già noto.
+
+La pubblicazione del catalogo passa dal workflow GitHub Pages. Regole e configurazione Firebase di produzione restano invariate. Restano da verificare Safari iOS e Android su dispositivi fisici, la velocità di download su rete mobile e la memoria con il catalogo reale. I dati sintetici sono generati in test e non fanno parte del pacchetto.
+
+Guida all'importazione, misure e roadmap in [docs/CATALOG.md](docs/CATALOG.md).

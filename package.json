@@ -9,6 +9,9 @@
     "preview": "vite preview",
     "emulators:test": "firebase emulators:exec --project karaoke-test --only auth,firestore \"npm run test:emulator\"",
     "test:emulator": "node tests/emulator-race.test.mjs",
+    "catalog:import": "node scripts/importCatalog.mjs",
+    "test:catalog": "node --disable-warning=ExperimentalWarning --experimental-strip-types --test tests/catalog.test.mjs",
+    "test:catalog:browser": "node tests/catalog-browser.mjs",
     "build:pages": "node scripts/check-production-env.mjs && npm run build",
     "predeploy": "npm run build:pages",
     "deploy": "gh-pages -d dist"

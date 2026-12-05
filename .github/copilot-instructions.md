@@ -1,6 +1,8 @@
 # AI Coding Agent Instructions - KaraokeB&S
 
 ## Project Overview
+
+See [AGENTS.md](../AGENTS.md) for catalog, continuity, and production boundaries.
 KaraokeB&S is a real-time karaoke queue management app. Users submit song requests via QR code, admins manage the queue and track who's singing. Frontend: React/TypeScript, Backend: Firebase (Auth + Firestore).
 
 ## Architecture
@@ -94,4 +96,4 @@ KaraokeB&S is a real-time karaoke queue management app. Users submit song reques
 - **Vite-specific**: Hot module reloading enabled; avoid `window.location.reload()`
 - **TypeScript**: Strict null checks enforced; validate Firebase data types
 - **Accessibility**: Use semantic HTML, label forms properly (see [Login.tsx](pages/Login.tsx#L35))
-- **Testing**: No test files present - add `.test.ts` files if tests needed
+- **Testing**: See [PROJECT_STATUS.md](../PROJECT_STATUS.md) and [docs/CATALOG.md](../docs/CATALOG.md) for current test commands and results.

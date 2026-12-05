@@ -1,15 +1,30 @@
-import React, { useState, useEffect, useMemo } from 'react';
-import { useSearchParams, useNavigate } from 'react-router-dom';
+import React, { lazy, Suspense, useState, useEffect, useMemo, useRef } from 'react';
+import { useSearchParams, useNavigate, useLocation } from 'react-router-dom';
 import { collection, doc, query, where, getDocs, addDoc, serverTimestamp, orderBy, limit, onSnapshot } from 'firebase/firestore';
 import { db, ensureAnonymousIdentity } from '../firebase';
 import { KaraokeEvent, RequestStatus, KaraokeRace, SongRequest } from '../types';
 import { submitRaceVote, defaultRace } from '../race';
-import { Music, User, CheckCircle, ChevronLeft, Lock, Share2, Clock } from 'lucide-react';
+import { BookOpen, Music, User, CheckCircle, ChevronLeft, Lock, Share2, Clock } from 'lucide-react';
+import { bookingSongLabel, type CatalogSong } from '../catalog/model';
+
+const SongCatalog = lazy(() => import('../catalog/SongCatalog').catch(() => ({
+  default: ({ onClose }: { onClose: () => void; onSelect: (song: CatalogSong) => void }) =>
+    <p role="alert" className="mt-3 rounded-xl border border-pink-400/40 p-3 text-sm text-pink-100">
+      Catalogo temporaneamente non disponibile.{' '}
+      <button type="button" className="min-h-11 underline" onClick={onClose}>Continua con la prenotazione manuale</button>
+    </p>,
+})));
 
 const SubmitPage: React.FC = () => {
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
+  const location = useLocation();
   const eventCode = searchParams.get('eventCode');
+  const catalogOpen = searchParams.get('catalogo') === '1';
+  const catalogWasOpen = useRef(false);
+  const catalogSelection = useRef(false);
+  const catalogButton = useRef<HTMLButtonElement>(null);
+  const bookingSongInput = useRef<HTMLInputElement>(null);
 
   const [eventData, setEventData] = useState<KaraokeEvent | null>(null);
   const [loading, setLoading] = useState(true);
@@ -122,6 +137,7 @@ const SubmitPage: React.FC = () => {
   }, [eventCode]);
 
   const activeRaceRequest = raceRequests.find(request => request.id === race.activeRequestId) ?? null;
+  const voting = race.phase === 'VOTING' && activeRaceRequest !== null;
 
   useEffect(() => {
     if (!eventData || !activeRaceRequest) {
@@ -223,6 +239,30 @@ const SubmitPage: React.FC = () => {
     return raw === false ? false : true;
   }, [eventData]);
 
+  const changeCatalog = (open: boolean) => {
+    const params = new URLSearchParams(location.search);
+    if (open) params.set('catalogo', '1');
+    else params.delete('catalogo');
+    if (!open && location.state?.fromBookingCatalog) navigate(-1);
+    else navigate({ search: params.toString() }, { replace: !open, state: open ? { fromBookingCatalog: true } : null });
+  };
+
+  useEffect(() => {
+    if (!catalogOpen || loading || (eventData && acceptingRequests && !voting)) return;
+    const params = new URLSearchParams(location.search);
+    params.delete('catalogo');
+    navigate({ search: params.toString() }, { replace: true });
+  }, [catalogOpen, loading, eventData, acceptingRequests, voting, location.search, navigate]);
+
+  useEffect(() => {
+    if (!catalogOpen && catalogWasOpen.current) {
+      const target = catalogSelection.current ? bookingSongInput.current : catalogButton.current;
+      target?.focus({ preventScroll: true });
+      catalogSelection.current = false;
+    }
+    catalogWasOpen.current = catalogOpen;
+  }, [catalogOpen]);
+
   // ✅ Controlla rate limit
   const { canSubmit, minutesRemaining, errorMessage } = useMemo(() => {
     const minWaitMinutes = (eventData as any)?.minTimeBetweenRequests ?? 1;
@@ -295,7 +335,7 @@ const SubmitPage: React.FC = () => {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!eventData || submitting) return;
+    if (!eventData || submitting || catalogOpen) return;
 
     // ✅ blocco hard anche lato submit
     if (!acceptingRequests) {
@@ -480,13 +520,14 @@ const SubmitPage: React.FC = () => {
       <div className="bg-neon-gradient border border-gray-800 rounded-[2.5rem] p-8 shadow-2xl neon-border-blue">
         <form onSubmit={handleSubmit} className="space-y-8">
           <div>
-            <label className="block text-xs font-bold text-gray-500 uppercase mb-3 tracking-[0.2em] ml-1">
+            <label htmlFor="booking-nickname" className="block text-xs font-bold text-gray-500 uppercase mb-3 tracking-[0.2em] ml-1">
               Il tuo Nome d'arte
             </label>
             <div className="relative group">
               <User className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-600 group-focus-within:text-cyan-400 transition-colors" />
               <input
                 required
+                id="booking-nickname"
                 type="text"
                 disabled={formDisabled}
                 value={nickname}
@@ -499,13 +540,15 @@ const SubmitPage: React.FC = () => {
           </div>
 
           <div>
-            <label className="block text-xs font-bold text-gray-500 uppercase mb-3 tracking-[0.2em] ml-1">
+            <label htmlFor="booking-song" className="block text-xs font-bold text-gray-500 uppercase mb-3 tracking-[0.2em] ml-1">
               Titolo Canzone
             </label>
             <div className="relative group">
               <Music className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-600 group-focus-within:text-pink-400 transition-colors" />
               <input
                 required
+                id="booking-song"
+                ref={bookingSongInput}
                 type="text"
                 disabled={formDisabled}
                 value={songTitle}
@@ -515,17 +558,22 @@ const SubmitPage: React.FC = () => {
                 className="w-full bg-black border border-gray-800 rounded-2xl py-4 pl-12 pr-4 text-white focus:outline-none focus:border-pink-500 focus:ring-1 focus:ring-pink-500 transition-all placeholder:text-gray-800 font-bold disabled:opacity-40 disabled:cursor-not-allowed"
               />
             </div>
+            <button type="button" ref={catalogButton} onClick={() => changeCatalog(true)}
+              className="mt-3 flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-cyan-400/40 bg-cyan-400/10 px-3 py-2 text-sm font-bold text-cyan-100 hover:bg-cyan-400/20 focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan-300">
+              <BookOpen size={18} aria-hidden="true" className="shrink-0" /> Sfoglia il catalogo delle canzoni
+            </button>
           </div>
 
           <div>
             <div className="flex justify-between items-center mb-3 ml-1">
-              <label className="text-xs font-bold text-gray-500 uppercase tracking-[0.2em]">Tonalità (Key Shift)</label>
+              <label htmlFor="booking-key" className="text-xs font-bold text-gray-500 uppercase tracking-[0.2em]">Tonalità (Key Shift)</label>
               <span className="text-pink-400 font-mono font-bold px-2 py-0.5 bg-pink-500/10 rounded border border-pink-500/20">
                 {keyShift > 0 ? `+${keyShift}` : keyShift}
               </span>
             </div>
             <div className="px-2">
               <input
+                id="booking-key"
                 type="range"
                 min="-3"
                 max="3"
@@ -562,6 +610,15 @@ const SubmitPage: React.FC = () => {
             )}
           </button>
         </form>
+        {catalogOpen && <Suspense fallback={<p role="status" className="mt-2 text-sm text-cyan-100">Apertura del catalogo…</p>}>
+          <SongCatalog onClose={() => changeCatalog(false)} onSelect={song => {
+            if (!submitting && acceptingRequests && !voting) {
+              catalogSelection.current = true;
+              setSongTitle(bookingSongLabel(song));
+            }
+            changeCatalog(false);
+          }} />
+        </Suspense>}
       </div>
         {/* ✅ Invita amici */}
         <button

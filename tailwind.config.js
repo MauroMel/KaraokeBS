@@ -7,6 +7,7 @@ module.exports = {
     "./firebase.{js,ts,jsx,tsx}",
     "./types.{js,ts,jsx,tsx}",
     "./pages/**/*.{js,ts,jsx,tsx}",
+    "./catalog/**/*.{ts,tsx}",
   ],
   theme: { extend: {} },
   plugins: [],
