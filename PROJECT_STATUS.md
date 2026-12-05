@@ -1,5 +1,9 @@
 # Stato di KaraokeBS
 
+## Testo definitivo vista chiusa · 5 dicembre 2026
+
+La vista `submit` con prenotazioni chiuse mostra `AZIONE SOSPESA` in grande e, sotto, `Le prenotazioni sono chiuse e al momento non è possibile votare.` in dimensione ridotta. Build da eseguire prima di un eventuale deploy.
+
 ## Gerarchia testo vista sospesa · 5 dicembre 2026
 
 Nella vista `submit` con funzioni sospese, `PRENOTAZIONE E VOTI` è ora più piccolo e `SOSPESI` più grande e centrato. Build da eseguire prima di un eventuale deploy.

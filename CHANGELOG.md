@@ -2,6 +2,7 @@
 
 ## 5 dicembre 2026
 
+- Aggiornato il messaggio della vista chiusa a `AZIONE SOSPESA`, con la descrizione più piccola `Le prenotazioni sono chiuse e al momento non è possibile votare.`.
 - Nella vista sospesa, ridotta la dimensione di `PRENOTAZIONE E VOTI` e aumentata quella di `SOSPESI`.
 - Nella vista con prenotazioni/voti temporaneamente chiusi, titolo compatto `PRENOTAZIONE E VOTI` e indicazione centrale sottostante `SOSPESI`.
 - Aggiornato il copyright mostrato nel footer di tutte le pagine a `© 2027 Produzione dei BodyAndSoul`.
