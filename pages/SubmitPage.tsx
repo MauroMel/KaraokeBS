@@ -1,5 +1,5 @@
 import React, { lazy, Suspense, useState, useEffect, useMemo, useRef } from 'react';
-import { useSearchParams, useNavigate, useLocation } from 'react-router-dom';
+import { useSearchParams, useNavigate, useLocation, Link } from 'react-router-dom';
 import { collection, doc, query, where, getDocs, addDoc, serverTimestamp, orderBy, limit, onSnapshot } from 'firebase/firestore';
 import { db, ensureAnonymousIdentity } from '../firebase';
 import { KaraokeEvent, RequestStatus, KaraokeRace, SongRequest } from '../types';
@@ -457,16 +457,22 @@ const SubmitPage: React.FC = () => {
           <Lock className="mx-auto h-10 w-10 text-red-300" />
           <p className="mt-5 text-cyan-200 font-bold text-xs uppercase tracking-widest">{eventData.name}</p>
           <h2 className="mt-5 text-3xl font-black italic uppercase leading-tight text-red-100">
-            Votazioni chiuse
+            Prenotazione/votazione chiuse
           </h2>
           <p className="mt-3 text-sm text-red-100/70">
             Le prenotazioni sono chiuse e al momento non è possibile votare.
           </p>
+          <Link
+            to={`/queue?eventCode=${encodeURIComponent(eventCode ?? '')}`}
+            className="mt-8 flex w-full items-center justify-center rounded-2xl border border-fuchsia-400/30 bg-fuchsia-500/10 py-3 text-fuchsia-200 font-black uppercase tracking-widest transition-all hover:bg-fuchsia-500/20"
+          >
+            Vedi coda
+          </Link>
           <button
             type="button"
             onClick={handleInvite}
             disabled={inviteBusy}
-            className="mt-8 w-full border border-cyan-500/30 bg-cyan-500/10 py-3 rounded-2xl text-cyan-200 font-black uppercase tracking-widest transition-all hover:bg-cyan-500/20 disabled:opacity-60"
+            className="mt-3 w-full border border-cyan-500/30 bg-cyan-500/10 py-3 rounded-2xl text-cyan-200 font-black uppercase tracking-widest transition-all hover:bg-cyan-500/20 disabled:opacity-60"
           >
             <Share2 className="mr-2 inline h-5 w-5" />
             {inviteBusy ? 'Preparazione...' : 'Condividi'}

@@ -1,5 +1,9 @@
 # Stato di KaraokeBS
 
+## Pagina submit con serata chiusa · 5 dicembre 2026
+
+Quando le prenotazioni/votazioni sono chiuse, `SubmitPage` mostra `PRENOTAZIONE/VOTAZIONE CHIUSE`. La vista include sempre `VEDI CODA` prima di `CONDIVIDI`, con la stessa larghezza e dimensione visiva dei pulsanti. Verificati `npx tsc --noEmit` e `npm run build:pages`; resta solo il warning non bloccante di Browserslist. Modifica pronta per il deploy autorizzato dall’utente.
+
 ## Pagina coda: prenotazione diretta · 5 dicembre 2026
 
 La pagina pubblica `/queue` non mostra più il QR code. Il riquadro superiore della serata contiene `PRENOTA QUI`, che apre `/submit?eventCode=…` per la stessa serata. Verificati `npx tsc --noEmit` e `npm run build:pages`; il warning Browserslist resta non bloccante. Pubblicato su `origin/KaraokeBS-2.0` con commit `805a771`; il workflow GitHub Pages `47535525947` è terminato con esito positivo e il sito pubblico risponde HTTP 200.

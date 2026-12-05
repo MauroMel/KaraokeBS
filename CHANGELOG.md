@@ -2,6 +2,7 @@
 
 ## 5 dicembre 2026
 
+- Nella pagina di prenotazione, quando la serata è chiusa, il messaggio ora è `PRENOTAZIONE/VOTAZIONE CHIUSE` e sono sempre disponibili i pulsanti `VEDI CODA` e `CONDIVIDI`, in quest'ordine.
 - Nella pagina pubblica della coda rimosso il QR code e sostituito `LIVE UPDATING` con il pulsante `PRENOTA QUI`, che riapre la pagina di prenotazione della stessa serata.
 - Catalogo facoltativo nella prenotazione pubblica, con ricerca locale per titolo o artista, categorie Italiane e Straniere e navigazione alfabetica.
 - Selezione del brano nel campo canzone esistente, mantenendo nome, tonalità e conferma manuale.
