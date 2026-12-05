@@ -626,6 +626,12 @@ const SubmitPage: React.FC = () => {
           }} />
         </Suspense>}
       </div>
+        <Link
+          to={`/queue?eventCode=${encodeURIComponent(eventCode ?? '')}`}
+          className="mt-5 flex w-full items-center justify-center rounded-2xl border border-fuchsia-400/30 bg-fuchsia-500/10 py-3 text-fuchsia-200 font-black uppercase tracking-widest transition-all hover:bg-fuchsia-500/20"
+        >
+          Vedi coda
+        </Link>
         {/* ✅ Invita amici */}
         <button
           type="button"

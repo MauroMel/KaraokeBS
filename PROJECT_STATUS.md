@@ -1,5 +1,9 @@
 # Stato di KaraokeBS
 
+## Pulsante coda durante timeout prenotazione · 5 dicembre 2026
+
+La pagina `submit` mostra ora `VEDI CODA` anche nella vista normale, quindi resta attivo quando il dispositivo è temporaneamente bloccato dal limite tra prenotazioni (`canSubmit === false`). Il timeout e l’invio restano invariati. Verifica build da eseguire prima di un eventuale deploy.
+
 ## Pagina submit con serata chiusa · 5 dicembre 2026
 
 Quando le prenotazioni/votazioni sono chiuse, `SubmitPage` mostra `PRENOTAZIONE/VOTAZIONE CHIUSE`. La vista include sempre `VEDI CODA` prima di `CONDIVIDI`, con la stessa larghezza e dimensione visiva dei pulsanti. Verificati `npx tsc --noEmit` e `npm run build:pages`; resta solo il warning non bloccante di Browserslist. Modifica pronta per il deploy autorizzato dall’utente.
