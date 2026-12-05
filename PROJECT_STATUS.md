@@ -2,7 +2,7 @@
 
 ## Pagina coda: prenotazione diretta · 5 dicembre 2026
 
-La pagina pubblica `/queue` non mostra più il QR code. Il riquadro superiore della serata contiene `PRENOTA QUI`, che apre `/submit?eventCode=…` per la stessa serata. Verificati `npx tsc --noEmit` e `npm run build`; il warning Browserslist resta non bloccante. La pubblicazione GitHub Pages è autorizzata dall'utente ed è in corso in questa sessione.
+La pagina pubblica `/queue` non mostra più il QR code. Il riquadro superiore della serata contiene `PRENOTA QUI`, che apre `/submit?eventCode=…` per la stessa serata. Verificati `npx tsc --noEmit` e `npm run build:pages`; il warning Browserslist resta non bloccante. Pubblicato su `origin/KaraokeBS-2.0` con commit `805a771`; il workflow GitHub Pages `47535525947` è terminato con esito positivo e il sito pubblico risponde HTTP 200.
 
 ## Importazione da BackingFLOW · 5 dicembre 2026
 
